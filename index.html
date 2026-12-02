@@ -271,6 +271,7 @@ function buildDock(){
   st.onclick=()=>{if(!suppress)deal()};st.title='Deal a card onto each lane';D.appendChild(st);
 }
 function render(){
+  if(!(drag&&drag.go))killGhosts();
   const VH=innerHeight||800,wrap=$('wrap');
   buildDock();
   const LN=$('lanes');LN.innerHTML='';
@@ -428,6 +429,20 @@ $('rev').onclick=()=>{
 };
 /* ---------- Drag & drop (taps still work) ---------- */
 let drag=null,ghost=null;
+function killGhosts(){document.querySelectorAll('.ghost').forEach(g=>g.remove());ghost=null}
+// highlight picked cards and legal targets WITHOUT rebuilding the board, so the pressed card stays in the DOM and keeps receiving pointer events
+function markDrag(){
+  document.querySelectorAll('.card[data-n]').forEach(el=>{
+    const n=JSON.parse(el.dataset.n);
+    el.classList.toggle('sel',sameSel(n,sel)||(n.t=='lane'&&sel.t=='lane'&&n.c==sel.c&&n.i>=sel.i));
+  });
+  document.querySelectorAll('[data-lane]').forEach(el=>{
+    const c=+el.dataset.lane,lc=laneCheck(c);
+    el.classList.remove('ok','full','rev');
+    if(lc=='ok')el.classList.add('ok');else if(lc=='full')el.classList.add('full');else if(revCheck(c)=='ok')el.classList.add('rev');
+  });
+  document.querySelectorAll('[data-found]').forEach(el=>el.classList.toggle('ok',canFound(+el.dataset.found)));
+}
 function validStart(n){
   if(n.t=='lane')return pickable(n.c,n.i);
   if(n.t=='found')return S.found[n.f].length>0;
@@ -435,6 +450,7 @@ function validStart(n){
 }
 document.addEventListener('pointerdown',e=>{
   if(e.button>0||autoTimer)return;
+  killGhosts();
   const el=e.target.closest('.card[data-n]');if(!el)return;
   const n=JSON.parse(el.dataset.n);if(!validStart(n))return;
   const r=el.getBoundingClientRect();
@@ -446,18 +462,19 @@ document.addEventListener('pointermove',e=>{
     if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
     drag.go=true;sel=drag.n;
     try{document.body.setPointerCapture(e.pointerId)}catch(_){}
+    killGhosts();
     ghost=document.createElement('div');ghost.className='ghost';ghost.style.width=drag.w+'px';
     const step=Math.max(18,drag.w*.36);
     selCards().forEach((c,k)=>{const d=cardEl(c);d.style.top=k*step+'px';ghost.appendChild(d)});
-    document.body.appendChild(ghost);render();
+    document.body.appendChild(ghost);markDrag();
   }
-  ghost.style.left=(e.clientX-drag.ox)+'px';ghost.style.top=(e.clientY-drag.oy)+'px';
+  if(ghost){ghost.style.left=(e.clientX-drag.ox)+'px';ghost.style.top=(e.clientY-drag.oy)+'px'}
 });
 function endDrag(e,cancel){
   if(!drag)return;
   const d=drag;drag=null;
   if(!d.go)return;
-  if(ghost){ghost.remove();ghost=null}
+  killGhosts();
   suppress=true;setTimeout(()=>suppress=false,60);
   let ok=false,same=false,full=-1,why='',rev=false,revN=0;
   if(!cancel){
@@ -474,6 +491,10 @@ function endDrag(e,cancel){
 }
 addEventListener('pointerup',e=>endDrag(e,false));
 addEventListener('pointercancel',e=>endDrag(e,true));
+// safety nets so a drag can never get stuck with a ghost card left on screen
+document.addEventListener('lostpointercapture',e=>{if(e.target===document.body)endDrag(e,true)});
+addEventListener('blur',()=>endDrag({},true));
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endDrag({},true)});
 $('undo').onclick=undo;
 let armed=0;
 $('new').onclick=()=>{
