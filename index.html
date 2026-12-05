@@ -26,6 +26,7 @@ body.flashing::after{animation:stuckflash .55s ease-in-out 3}
 @keyframes stuckflash{0%,100%{box-shadow:inset 0 0 0 0 rgba(255,70,70,0)}50%{box-shadow:inset 0 0 0 14px rgba(255,70,70,.65)}}
 #stuck{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:950;background:#b3261e;color:#fff;font-weight:700;padding:10px 14px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.45);text-align:center;max-width:92vw;font-size:14px}
 #stuck button{margin-left:8px}
+.lane.drop,.slot.drop,.card.drop{outline:3px solid #fff;outline-offset:2px}
 .stat{font-size:14px;opacity:.9;padding:0 2px}
 details{font-size:13px;opacity:.9;margin-bottom:6px;line-height:1.45}
 summary{cursor:pointer}
@@ -65,7 +66,7 @@ summary{cursor:pointer}
 <header><h1>♠ Flipflop Spades</h1>
 <div class="bar"><select id="mode" aria-label="Game mode"></select><span class="stat" id="stat"></span><button id="auto" hidden>Auto Complete</button><button id="hint">Hint</button><button id="undo">Undo</button><button id="reset">Reset</button><button id="new">New</button></div></header>
 <details><summary>How to play</summary>
-Build each foundation (top left) from Ace up to King. In the lanes, place a card on one rank higher or lower; runs of one suit that go steadily up or down move together, a lane's face-up cards of a single suit also move together even when they zigzag (like 7-6-5-6-5-6), from any card in the pile. Any card can go in an empty lane, and a lane holds at most 20 cards when you move (a deal always adds one). Foundation tops can be pulled back down. Reserve cards (top right) can be played into the game but never returned. Tap the stock to deal one card onto each lane. Drag a card to where it should go, or tap it and then tap the destination (valid spots get a green outline). Tap a selected card again to send it to a foundation. You can also drop a whole run (like 9-8-7-6-5) onto a foundation whose top is the card just below it (the 4) and the run is added in order. Reverse move: select a run whose cards are one rank apart (any suits, even mixed) and tap a lane where its bottom card fits, or an empty lane. The run moves in one click with its order flipped (purple outline = reverse-legal lane), or press the purple Reverse button to pick the spot for you. The small counter above each lane shows its length (it turns red when full). Once all cards are face-up, the stock is empty and every lane runs high-to-low, an Auto Complete button appears.
+Build each foundation (top left) from Ace up to King. In the lanes, place a card on one rank higher or lower; runs of one suit that go steadily up or down move together, a lane's face-up cards of a single suit also move together even when they zigzag (like 7-6-5-6-5-6), from any card in the pile. Any card can go in an empty lane, and a lane holds at most 20 open (face-up) cards when you move (face-down cards don't count, and a deal always adds one). Foundation tops can be pulled back down. Reserve cards (top right) can be played into the game but never returned. Tap the stock to deal one card onto each lane. Drag a card to where it should go, or tap it and then tap the destination (valid spots get a green outline). Tap a selected card again to send it to a foundation. You can also drop a whole run (like 9-8-7-6-5) onto a foundation whose top is the card just below it (the 4) and the run is added in order. Reverse move: select a run whose cards are one rank apart (any suits, even mixed) and tap a lane where its bottom card fits, or an empty lane. The run moves in one click with its order flipped (purple outline = reverse-legal lane), or press the purple Reverse button to pick the spot for you. The small counter above each lane shows its open (face-up) card count (it turns red when full). Once all cards are face-up, the stock is empty and every lane runs high-to-low, an Auto Complete button appears.
 </details>
 <div class="lbl">Foundations A→K &nbsp;·&nbsp; Reserve &nbsp;·&nbsp; Stock</div>
 <div class="dock" id="dock"></div>
@@ -82,7 +83,7 @@ const CONFIG={
   hiddenPerLane:[5,5,5,4,4],        // face-down cards per lane (each lane also gets 1 face-up)
   reserveCount:2,
   foundationCount:5,
-  maxLane:20,                       // moves can't push a lane past this (a deal always adds a card)
+  maxLane:20,                       // max OPEN (face-up) cards a move can leave in a lane (a deal always adds a card)
   laneSameSuit:false,               // true => lane stacking also requires matching suit
   foundationSameSuit:true,          // foundation builds must match the suit of its Ace
 };
@@ -147,7 +148,7 @@ function revCheck(c){ // 'ok' | 'full' | 'no': may the selected chain go onto la
   const m=selCards();if(!chainOk(m))return 'no';
   const l=S.lanes[c];
   if(!Rules.canStackOnLane(m[m.length-1],l[l.length-1]))return 'no';
-  return l.length+m.length>CONFIG.maxLane?'full':'ok';
+  return openCount(l)+m.length>CONFIG.maxLane?'full':'ok';
 }
 function tryReverse(c){if(revCheck(c)!='ok')return false;snap();const m=removeSel();S.lanes[c].push(...m.reverse());sel=null;return true}
 function revBest(){ // best lane for the one-click Reverse button: an adjoining card first, else an empty lane
@@ -160,8 +161,9 @@ function laneCheck(c){ // 'ok' | 'full' | 'no'
   if(sel.t=='lane'&&sel.c==c)return 'no';
   const l=S.lanes[c];
   if(!Rules.validRun(m,sel.t=='lane'&&base(sel.c,sel.i))||!Rules.canStackOnLane(m[0],l[l.length-1]))return 'no';
-  return l.length+m.length>CONFIG.maxLane?'full':'ok';
+  return openCount(l)+m.length>CONFIG.maxLane?'full':'ok';
 }
+const openCount=l=>l.filter(c=>c.up).length; // only face-up cards count toward the lane limit
 const canLane=c=>laneCheck(c)=='ok';
 const nm=c=>L[c.r]+SUITS[c.suit].sym;
 function whyNot(kind,i){ // human-readable reason a move failed
@@ -178,7 +180,7 @@ function whyNot(kind,i){ // human-readable reason a move failed
   const need=L[top.r+1]+SUITS[top.suit].sym;
   return m.length>1?`That foundation ends on ${nm(top)}, so the next card must be ${need}. A run must be a single suit, and its bottom card (the exposed one) must be that next card, with the rest following in order.`:`That foundation ends on ${nm(top)}, so it needs ${need} next, and ${nm(m[0])} isn't it.`;
 }
-const fullMsg=c=>`Lane ${c+1} is full (${CONFIG.maxLane} cards max), so nothing can be moved onto it. Move cards off it first. A deal can still add one.`;
+const fullMsg=c=>`Lane ${c+1} is full (${CONFIG.maxLane} open cards max; face-down cards don't count), so nothing can be moved onto it. Move cards off it first. A deal can still add one.`;
 function foundSeq(f){ // cards (in placing order) a selected run would add to foundation f, or null
   const m=selCards();if(!m.length)return null;
   if(sel.t=='found'&&sel.f==f)return null;
@@ -278,7 +280,7 @@ function render(){
   const hs=curHint();
   const LE=$('lens');LE.innerHTML='';
   S.lanes.forEach(a=>{
-    const n=a.length,mx=CONFIG.maxLane,d=document.createElement('div');
+    const n=openCount(a),mx=CONFIG.maxLane,d=document.createElement('div');d.title='open (face-up) cards';
     d.className='len'+(n>=mx?' full':n>=mx-3?' warn':'');
     d.innerHTML=`${n}/${mx}${n>=mx?' FULL':''}<i><b style="width:${Math.min(100,n/mx*100)}%"></b></i>`;
     LE.appendChild(d);
@@ -430,6 +432,29 @@ $('rev').onclick=()=>{
 /* ---------- Drag & drop (taps still work) ---------- */
 let drag=null,ghost=null;
 function killGhosts(){document.querySelectorAll('.ghost').forEach(g=>g.remove());ghost=null}
+/* ----- forgiving drop targeting: pick the target the dragged card overlaps most (lanes extend down to the bottom of the screen) ----- */
+function dropRect(el,kind){
+  const r=el.getBoundingClientRect();
+  return kind=='lane'?{l:r.left-3,r:r.right+3,t:r.top-22,b:Math.max(r.bottom,innerHeight)}:{l:r.left-6,r:r.right+6,t:r.top-6,b:r.bottom+6};
+}
+function legalDrop(kind,i){return kind=='lane'?(laneCheck(i)=='ok'||revCheck(i)=='ok'):canFound(i)}
+function pickTarget(x,y,dr=drag){
+  if(!dr||!dr.go)return null;
+  const gl=x-dr.ox,gt=y-dr.oy,gw=dr.w,gh=dr.w*1.4,ga=gw*gh,cands=[];
+  document.querySelectorAll('[data-lane],[data-found]').forEach(el=>{
+    const kind=el.dataset.lane!==undefined?'lane':'found',i=+(kind=='lane'?el.dataset.lane:el.dataset.found);
+    const r=dropRect(el,kind);
+    const ow=Math.min(gl+gw,r.r)-Math.max(gl,r.l),oh=Math.min(gt+gh,r.b)-Math.max(gt,r.t);
+    let s=ow>0&&oh>0?ow*oh:0;
+    if(x>=r.l&&x<=r.r&&y>=r.t&&y<=r.b)s+=ga*.5;
+    if(s>0)cands.push({kind,i,el,s,legal:legalDrop(kind,i)});
+  });
+  if(!cands.length)return null;
+  cands.sort((a,b)=>b.s-a.s);
+  const best=cands[0];
+  if(!best.legal){const alt=cands.find(c=>c.legal&&c.s>=best.s*.35);if(alt)return alt}
+  return best;
+}
 // highlight picked cards and legal targets WITHOUT rebuilding the board, so the pressed card stays in the DOM and keeps receiving pointer events
 function markDrag(){
   document.querySelectorAll('.card[data-n]').forEach(el=>{
@@ -469,6 +494,9 @@ document.addEventListener('pointermove',e=>{
     document.body.appendChild(ghost);markDrag();
   }
   if(ghost){ghost.style.left=(e.clientX-drag.ox)+'px';ghost.style.top=(e.clientY-drag.oy)+'px'}
+  document.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+  const pt=pickTarget(e.clientX,e.clientY);
+  if(pt&&pt.legal)pt.el.classList.add('drop');
 });
 function endDrag(e,cancel){
   if(!drag)return;
@@ -478,8 +506,8 @@ function endDrag(e,cancel){
   suppress=true;setTimeout(()=>suppress=false,60);
   let ok=false,same=false,full=-1,why='',rev=false,revN=0;
   if(!cancel){
-    const t=document.elementFromPoint(e.clientX,e.clientY);
-    const ln=t&&t.closest('[data-lane]'),fd=t&&t.closest('[data-found]');
+    const tg=pickTarget(e.clientX,e.clientY,d);
+    const ln=tg&&tg.kind=='lane'?tg.el:null,fd=tg&&tg.kind=='found'?tg.el:null;
     if(ln){const c=+ln.dataset.lane;same=d.n.t=='lane'&&c==d.n.c;const lc=laneCheck(c);if(lc=='full')full=c;else if(lc=='no'&&!same){const rc=revCheck(c);if(rc=='full')full=c;else if(rc=='no')why=whyNot('lane',c)}
       ok=tryLane(c);
       if(!ok&&lc!='full'&&revCheck(c)=='ok'){revN=selCards().length;ok=tryReverse(c);rev=ok}}
