@@ -10,7 +10,11 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--uit);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;user-select:none;-webkit-user-select:none}
 .wrap{max-width:640px;margin:0 auto;padding:8px 8px 10px}
-header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+header{margin-bottom:6px}
+.top1{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:6px}
+.btns{display:flex;gap:6px}
+.btns button{flex:1;min-width:0;padding:8px 4px}
+#mode{width:100%;max-width:none;margin-bottom:6px}
 h1{font-size:17px;margin:0}
 .bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 button,select{background:var(--ui);color:var(--uit);border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:6px 10px;font-size:14px;cursor:pointer}
@@ -27,7 +31,8 @@ body.flashing::after{animation:stuckflash .55s ease-in-out 3}
 #stuck{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:950;background:#b3261e;color:#fff;font-weight:700;padding:10px 14px;border-radius:14px;box-shadow:0 4px 14px rgba(0,0,0,.45);text-align:center;max-width:92vw;font-size:14px}
 #stuck button{margin-left:8px}
 .lane.drop,.slot.drop,.card.drop{outline:3px solid #fff;outline-offset:2px}
-.stat{font-size:14px;opacity:.9;padding:0 2px}
+.stat{font-size:14px;opacity:.9;white-space:nowrap;flex-shrink:0;font-variant-numeric:tabular-nums}
+#auto{width:100%;margin-top:6px}
 details{font-size:13px;opacity:.9;margin-bottom:6px;line-height:1.45}
 summary{cursor:pointer}
 .lbl{font-size:10px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin:0 0 3px}
@@ -63,8 +68,10 @@ summary{cursor:pointer}
 .ghost .card{box-shadow:0 6px 14px rgba(0,0,0,.5)}
 #msg{text-align:center;font-size:18px;font-weight:700;min-height:26px;margin-top:6px}
 </style></head><body><div class="wrap" id="wrap">
-<header><h1>♠ Flipflop Spades</h1>
-<div class="bar"><select id="mode" aria-label="Game mode"></select><span class="stat" id="stat"></span><button id="auto" hidden>Auto Complete</button><button id="hint">Hint</button><button id="undo">Undo</button><button id="reset">Reset</button><button id="new">New</button></div></header>
+<header><div class="top1"><h1>♠ Flipflop Spades</h1><span class="stat" id="stat"></span></div>
+<select id="mode" aria-label="Game mode"></select>
+<div class="btns"><button id="hint">Hint</button><button id="undo">Undo</button><button id="reset">Reset</button><button id="new">New</button></div>
+<button id="auto" hidden>Auto Complete</button></header>
 <details><summary>How to play</summary>
 Build each foundation (top left) from Ace up to King. In the lanes, place a card on one rank higher or lower; runs of one suit that go steadily up or down move together, a lane's face-up cards of a single suit also move together even when they zigzag (like 7-6-5-6-5-6), from any card in the pile. Any card can go in an empty lane, and a lane holds at most 20 open (face-up) cards when you move (face-down cards don't count, and a deal always adds one). Foundation tops can be pulled back down. Reserve cards (top right) can be played into the game but never returned. Tap the stock to deal one card onto each lane. Drag a card to where it should go, or tap it and then tap the destination (valid spots get a green outline). Tap a selected card again to send it to a foundation. You can also drop a whole run (like 9-8-7-6-5) onto a foundation whose top is the card just below it (the 4) and the run is added in order. Reverse move: select a run whose cards are one rank apart (any suits, even mixed) and tap a lane where its bottom card fits, or an empty lane. The run moves in one click with its order flipped (purple outline = reverse-legal lane), or press the purple Reverse button to pick the spot for you. The small counter above each lane shows its open (face-up) card count (it turns red when full). Once all cards are face-up, the stock is empty and every lane runs high-to-low, an Auto Complete button appears.
 </details>
